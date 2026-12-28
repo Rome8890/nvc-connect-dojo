@@ -4,6 +4,7 @@ export interface ClientEngineState {
   history: ChatTurn[];
   currentStep: NvcStep;
   askedQuestions?: string[];
+  isRetry?: boolean;
 }
 
 const NVC_STEPS: NvcStep[] = ["관찰", "느낌", "욕구", "부탁"];
@@ -73,6 +74,29 @@ export function analyzeNvcClientTurn(
   const askedQuestions = state?.askedQuestions ?? [];
 
   const snippet = extractCoreSnippet(msg);
+
+  if (state?.isRetry) {
+    return {
+      reply: `'${snippet}'라고 부드럽게 다시 말씀해 주셔서 고마워요. 방금처럼 솔직하고 차분하게 전해주시니 저도 마음이 한결 놓이네요. 이 톤으로 계속 맞춰가면 좋겠어요.`,
+      videoState: 5,
+      isJackal: false,
+      badPhrase: "",
+      humorAlert:
+        coachMode === "spicy"
+          ? "🔄 기린 문장 재도전 성공! 리스크 회복 & 호감도 급상승!"
+          : coachMode === "bestie"
+            ? "🦒 와, 방금 다시 말한 거 완전 프로 기린인데?"
+            : "🌿 기린 문장으로 다시 표현해 관계의 안전감을 회복했습니다.",
+      nvcFix: msg,
+      detectedNeed: scenario.targetNeeds.slice(0, 2).join(" · "),
+      myRiskDelta: -12,
+      connectionDelta: 14,
+      rogersScores: { genuineness: 90, respect: 92, empathy: 91 },
+      mode: "fallback-demo",
+      nvcStep: currentStep,
+      summaryMemory,
+    };
+  }
 
   // 1) 모호한 입력 감지 -> 추측 금지, 짧은 확인 질문 1개
   const ambiguousPatterns = [
@@ -346,6 +370,7 @@ export function analyzeNvcClientTurn(
     return {
       reply: `'${snippet}'라고 물으시니 제가 추궁받는 느낌이 들어서 조금 긴장되네요. 저도 일부러 피한 건 아니었어요. 서로 오해가 쌓이지 않게 관찰한 사실부터 차분히 맞춰보고 싶어요. ${q}`,
       videoState: 3,
+      isJackal: true,
       badPhrase: snippet,
       humorAlert:
         coachMode === "spicy"
@@ -372,6 +397,7 @@ export function analyzeNvcClientTurn(
     return {
       reply: `'${snippet}'라고 다 맞춰주시니 고맙긴 한데 오히려 제가 좀 미안해지네요. 저도 혼자 편하자고 그러는 건 아니에요. 서로의 여유를 지키는 균형이 중요하다고 생각해요. ${q}`,
       videoState: 4,
+      isJackal: true,
       badPhrase: snippet,
       humorAlert:
         coachMode === "spicy"
@@ -398,6 +424,7 @@ export function analyzeNvcClientTurn(
     return {
       reply: `'${snippet}'라고 하시니 마음이 많이 닫히신 것 같아 조심스럽네요. 저도 어떻게 풀어야 할지 잘 모르겠어서 멈칫하게 돼요. 방어하기보다 솔직한 느낌을 나누면 좋겠어요. ${q}`,
       videoState: 4,
+      isJackal: true,
       badPhrase: snippet,
       humorAlert:
         coachMode === "spicy"

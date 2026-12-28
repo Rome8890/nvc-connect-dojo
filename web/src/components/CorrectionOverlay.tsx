@@ -9,6 +9,7 @@ interface CorrectionOverlayProps {
   feedback: NvcChatResponse | null;
   onDismiss: () => void;
   onUseFix?: (fix: string) => void;
+  onRetryWithGiraffe?: (fix: string) => void;
 }
 
 function HighlightedPhrase({
@@ -54,6 +55,7 @@ export function CorrectionOverlay({
   feedback,
   onDismiss,
   onUseFix,
+  onRetryWithGiraffe,
 }: CorrectionOverlayProps) {
   const [copied, setCopied] = useState(false);
 
@@ -138,6 +140,15 @@ export function CorrectionOverlay({
                   {copied ? <Check className="h-3 w-3 text-emerald-300" /> : <Copy className="h-3 w-3" />}
                   {copied ? "복사됨" : "복사"}
                 </button>
+                {onRetryWithGiraffe && hasJackal && (
+                  <button
+                    type="button"
+                    onClick={() => onRetryWithGiraffe(feedback.nvcFix)}
+                    className="rounded-md bg-violet-500/30 px-2 py-0.5 text-[11px] font-semibold text-violet-100 transition hover:bg-violet-500/50"
+                  >
+                    🔄 기린 문장으로 다시 말하기
+                  </button>
+                )}
                 {onUseFix && hasJackal && (
                   <button
                     type="button"

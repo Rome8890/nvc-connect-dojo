@@ -9,8 +9,10 @@ interface SessionReportModalProps {
   isOpen: boolean;
   onClose: () => void;
   onReset: () => void;
+  onNextDay?: () => void;
   onDownloadRl: () => void;
   onSaveEndSurvey?: (survey: NvcEndSurvey) => void;
+  endingReason?: "max-turns" | "risk-limit" | "clean-exit" | null;
   scenario: Scenario;
   myRisk: number;
   connection: number;
@@ -22,8 +24,10 @@ export function SessionReportModal({
   isOpen,
   onClose,
   onReset,
+  onNextDay,
   onDownloadRl,
   onSaveEndSurvey,
+  endingReason,
   scenario,
   myRisk,
   connection,
@@ -36,6 +40,18 @@ export function SessionReportModal({
   const [surveySaved, setSurveySaved] = useState(false);
 
   if (!isOpen) return null;
+
+  const jackalCount = rlRecords.filter((r) => r.badPhrase.trim().length > 0).length;
+  const jackalRatio = rlRecords.length > 0 ? Math.round((jackalCount / rlRecords.length) * 100) : 0;
+
+  const endingBadge =
+    endingReason === "clean-exit"
+      ? { title: "🧊 0비용 깔끔 손절", desc: "감정 소모 없이 내 시간과 기준을 지켜내며 깔끔하게 빠졌습니다.", tone: "border-sky-400/30 bg-sky-500/15 text-sky-200" }
+      : myRisk >= 75
+        ? { title: "💸 혼자 유상증자", desc: "내 리스크가 75%를 넘어섰어요. 다음엔 내 욕구와 경계를 먼저 지켜보세요.", tone: "border-rose-400/30 bg-rose-500/15 text-rose-200" }
+        : connection >= 70 && myRisk <= 45
+          ? { title: "💞 딥 커넥션", desc: "높은 연결감과 낮은 리스크를 동시에 지킨 완벽한 기린 소통입니다!", tone: "border-emerald-400/30 bg-emerald-500/15 text-emerald-200" }
+          : { title: "🌿 안정적 연결", desc: "큰 무리 없이 대화를 마쳤어요. 욕구와 부탁을 조금 더 선명히 해보세요.", tone: "border-violet-400/30 bg-violet-500/15 text-violet-200" };
 
   const overallGrade =
     myRisk > 60
@@ -122,6 +138,17 @@ export function SessionReportModal({
           </div>
         )}
 
+        {/* 멀티 엔딩 3종 + 자칼 비율 */}
+        <div className={`mt-4 rounded-2xl border p-3.5 ${endingBadge.tone}`}>
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-sm font-bold">{endingBadge.title}</span>
+            <span className="rounded-full bg-black/25 px-2.5 py-0.5 text-[11px] font-semibold">
+              자칼 비율 {jackalRatio}% ({jackalCount}/{rlRecords.length}턴)
+            </span>
+          </div>
+          <p className="mt-1 text-xs opacity-90">{endingBadge.desc}</p>
+        </div>
+
         {/* 세션 종료 3문항 */}
         <div className="mt-4 rounded-xl border border-white/10 bg-white/5 p-3 text-xs text-zinc-200">
           <div className="mb-2 font-semibold text-zinc-100">세션 종료 3문항 (익명 개선용)</div>
@@ -190,8 +217,20 @@ export function SessionReportModal({
             className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3.5 py-2 text-xs font-semibold text-zinc-200 transition hover:bg-white/10 disabled:opacity-40"
           >
             <Download className="h-3.5 w-3.5" />
-            RL 데이터(.jsonl) 저장
+            💾 RL .jsonl 저장
           </button>
+          {onNextDay && (
+            <button
+              type="button"
+              onClick={() => {
+                onNextDay();
+                onClose();
+              }}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-emerald-500"
+            >
+              다음 Day →
+            </button>
+          )}
           <button
             type="button"
             onClick={() => {
@@ -201,7 +240,7 @@ export function SessionReportModal({
             className="inline-flex items-center gap-1.5 rounded-xl bg-violet-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-violet-500"
           >
             <RotateCcw className="h-3.5 w-3.5" />
-            새 세션 시작하기
+            다시 연습하기
           </button>
         </div>
       </div>

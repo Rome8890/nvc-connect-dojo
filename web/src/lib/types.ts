@@ -8,6 +8,16 @@ export type NvcStep = "관찰" | "느낌" | "욕구" | "부탁";
 
 export type TurnFeedbackLabel = "natural" | "off_topic";
 
+export type EndingType = "deep-connection" | "clean-exit" | "overinvest";
+
+export interface Episode extends Scenario {
+  dayLabel: string;
+  situationBrief: string;
+  maxTurns: number;
+  partnerPersona: string;
+  zeroRiskTip: string;
+}
+
 export interface Scenario {
   id: string;
   stage: number;
@@ -36,6 +46,7 @@ export interface RogersScores {
 export interface NvcChatResponse {
   reply: string;
   videoState: VideoState;
+  isJackal?: boolean;
   badPhrase: string;
   humorAlert: string;
   nvcFix: string;

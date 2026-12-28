@@ -17,7 +17,8 @@ import {
   X,
   Zap,
 } from "lucide-react";
-import scenariosData from "@/data/scenarios.json";
+import episodesData from "@/data/episodes.json";
+import type { Episode } from "@/lib/types";
 import { analyzeNvcClientTurn } from "@/lib/nvcClientEngine";
 import {
   createAnonymousSessionId,
@@ -42,7 +43,7 @@ import type {
   VideoState,
 } from "@/lib/types";
 
-const SCENARIOS = scenariosData as Scenario[];
+const SCENARIOS = episodesData as Episode[];
 
 const COACH_OPTIONS: { id: CoachMode; label: string; desc: string }[] = [
   { id: "spicy", label: "🌶️ 팩폭 기린", desc: "뼈 때리는 현실 비유 + 손해 방지" },
@@ -134,6 +135,7 @@ export function NvcDojoApp() {
   const [askedQuestions, setAskedQuestions] = useState<string[]>([]);
   const [turnLogs, setTurnLogs] = useState<NvcTurnLog[]>([]);
   const [lastTurnFeedback, setLastTurnFeedback] = useState<TurnFeedbackLabel | null>(null);
+  const [endingReason, setEndingReason] = useState<"max-turns" | "risk-limit" | "clean-exit" | null>(null);
   const [rlRecords, setRlRecords] = useState<RlRecord[]>([]);
 
   // Safely parse UTM parameters on client without breaking static export
@@ -226,7 +228,7 @@ export function NvcDojoApp() {
   }
 
   const sendMessage = useCallback(
-    async (rawText: string) => {
+    async (rawText: string, isRetry = false) => {
       const text = rawText.trim();
       if (!text || isLoading) return;
 
@@ -272,6 +274,7 @@ export function NvcDojoApp() {
             history: nextHistorySnapshot,
             currentStep: nvcStep,
             askedQuestions,
+            isRetry,
           });
         }
 
@@ -312,8 +315,17 @@ export function NvcDojoApp() {
         setShowOverlay(true);
         setSystemNotice(data.notice ?? null);
 
-        setMyRisk((prev) => Math.max(0, Math.min(100, prev + data.myRiskDelta)));
+        const nextRisk = Math.max(0, Math.min(100, myRisk + data.myRiskDelta));
+        setMyRisk(nextRisk);
         setConnection((prev) => Math.max(0, Math.min(100, prev + data.connectionDelta)));
+
+        if (nextRisk >= 80) {
+          setEndingReason("risk-limit");
+          setShowReportModal(true);
+        } else if (updatedTurns.length >= scenario.maxTurns) {
+          setEndingReason("max-turns");
+          setShowReportModal(true);
+        }
 
         setHistory((prev) => [
           ...prev,
@@ -685,10 +697,13 @@ export function NvcDojoApp() {
         </div>
       </section>
 
-      {/* NVC 단계 표시 + 익명 데이터 수집 동의 */}
+      {/* NVC 단계 표시 + Turn x/y + 익명 데이터 수집 동의 */}
       <div className="mx-auto mb-2 flex w-full max-w-2xl flex-wrap items-center justify-between gap-2 rounded-xl border border-stone-200/80 bg-white/85 px-3 py-2 text-xs text-stone-700 shadow-sm">
         <div className="flex items-center gap-1.5">
-          <span className="font-semibold text-stone-500">대화 단계:</span>
+          <span className="rounded-md bg-violet-100 px-2 py-0.5 font-semibold text-violet-700">
+            Turn {turnLogs.length}/{scenario.maxTurns}
+          </span>
+          <span className="font-semibold text-stone-500">단계:</span>
           {(["관찰", "느낌", "욕구", "부탁"] as const).map((step) => (
             <span
               key={step}
@@ -741,6 +756,10 @@ export function NvcDojoApp() {
             feedback={feedback}
             onDismiss={() => setShowOverlay(false)}
             onUseFix={(fix) => setInput(fix)}
+            onRetryWithGiraffe={(fix) => {
+              setInput(fix);
+              void sendMessage(fix, true);
+            }}
           />
         )}
       </VideoStage>
@@ -999,6 +1018,12 @@ export function NvcDojoApp() {
 
       <SessionReportModal
         isOpen={showReportModal}
+        endingReason={endingReason}
+        onNextDay={() => {
+          const idx = SCENARIOS.findIndex((s) => s.id === scenario.id);
+          const next = SCENARIOS[(idx + 1) % SCENARIOS.length];
+          if (next) handleScenarioChange(next.id);
+        }}
         onSaveEndSurvey={(survey: NvcEndSurvey) => {
           if (consentGiven) {
             saveNvcSessionLog({
