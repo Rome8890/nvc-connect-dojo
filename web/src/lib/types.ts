@@ -4,6 +4,10 @@ export type CoachMode = "spicy" | "bestie" | "rogers";
 
 export type AvatarPhaseMode = "phase1-loop" | "phase2-live" | "phase3-human";
 
+export type NvcStep = "관찰" | "느낌" | "욕구" | "부탁";
+
+export type TurnFeedbackLabel = "natural" | "off_topic";
+
 export interface Scenario {
   id: string;
   stage: number;
@@ -41,6 +45,8 @@ export interface NvcChatResponse {
   rogersScores: RogersScores;
   mode?: "live-gemini" | "fallback-demo";
   notice?: string;
+  nvcStep?: NvcStep;
+  summaryMemory?: string[];
 }
 
 export interface RlRecord {

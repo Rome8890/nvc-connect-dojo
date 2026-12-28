@@ -1,6 +1,8 @@
 "use client";
 
+import { useState } from "react";
 import { Download, RotateCcw, ShieldCheck, HeartHandshake, X } from "lucide-react";
+import type { NvcEndSurvey } from "@/lib/nvcDataCollector";
 import type { RlRecord, RogersScores, Scenario } from "@/lib/types";
 
 interface SessionReportModalProps {
@@ -8,6 +10,7 @@ interface SessionReportModalProps {
   onClose: () => void;
   onReset: () => void;
   onDownloadRl: () => void;
+  onSaveEndSurvey?: (survey: NvcEndSurvey) => void;
   scenario: Scenario;
   myRisk: number;
   connection: number;
@@ -20,12 +23,18 @@ export function SessionReportModal({
   onClose,
   onReset,
   onDownloadRl,
+  onSaveEndSurvey,
   scenario,
   myRisk,
   connection,
   avgRogers,
   rlRecords,
 }: SessionReportModalProps) {
+  const [completedAll, setCompletedAll] = useState<"yes" | "no">("yes");
+  const [reuseIntent, setReuseIntent] = useState<"yes" | "maybe" | "no">("yes");
+  const [monthlyWillingnessToPay, setMonthlyWillingnessToPay] = useState<string>("무료만");
+  const [surveySaved, setSurveySaved] = useState(false);
+
   if (!isOpen) return null;
 
   const overallGrade =
@@ -112,6 +121,66 @@ export function SessionReportModal({
             </p>
           </div>
         )}
+
+        {/* 세션 종료 3문항 */}
+        <div className="mt-4 rounded-xl border border-white/10 bg-white/5 p-3 text-xs text-zinc-200">
+          <div className="mb-2 font-semibold text-zinc-100">세션 종료 3문항 (익명 개선용)</div>
+          <div className="grid gap-2 sm:grid-cols-3">
+            <label className="flex flex-col gap-1">
+              <span className="text-zinc-400">1. 끝까지 썼나요?</span>
+              <select
+                value={completedAll}
+                onChange={(e) => setCompletedAll(e.target.value as "yes" | "no")}
+                className="rounded-lg border border-white/15 bg-zinc-900 px-2 py-1 text-xs text-white"
+              >
+                <option value="yes">네, 끝까지 썼어요</option>
+                <option value="no">중간에 멈췄어요</option>
+              </select>
+            </label>
+            <label className="flex flex-col gap-1">
+              <span className="text-zinc-400">2. 다시 쓸 의향</span>
+              <select
+                value={reuseIntent}
+                onChange={(e) => setReuseIntent(e.target.value as "yes" | "maybe" | "no")}
+                className="rounded-lg border border-white/15 bg-zinc-900 px-2 py-1 text-xs text-white"
+              >
+                <option value="yes">다시 쓸 것 같아요</option>
+                <option value="maybe">보통이에요</option>
+                <option value="no">안 쓸 것 같아요</option>
+              </select>
+            </label>
+            <label className="flex flex-col gap-1">
+              <span className="text-zinc-400">3. 월 지불 의향 금액</span>
+              <select
+                value={monthlyWillingnessToPay}
+                onChange={(e) => setMonthlyWillingnessToPay(e.target.value)}
+                className="rounded-lg border border-white/15 bg-zinc-900 px-2 py-1 text-xs text-white"
+              >
+                <option value="무료만">무료만 사용</option>
+                <option value="월 4,900원">월 4,900원</option>
+                <option value="월 9,900원">월 9,900원</option>
+                <option value="월 19,000원">월 19,000원</option>
+              </select>
+            </label>
+          </div>
+          <div className="mt-2 flex items-center justify-end gap-2">
+            {surveySaved && <span className="text-emerald-400">저장됨</span>}
+            <button
+              type="button"
+              onClick={() => {
+                onSaveEndSurvey?.({
+                  completedAll,
+                  reuseIntent,
+                  monthlyWillingnessToPay,
+                });
+                setSurveySaved(true);
+              }}
+              className="rounded-lg bg-emerald-600/90 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-emerald-500"
+            >
+              응답 저장
+            </button>
+          </div>
+        </div>
 
         <div className="mt-6 flex flex-wrap items-center justify-end gap-2.5">
           <button

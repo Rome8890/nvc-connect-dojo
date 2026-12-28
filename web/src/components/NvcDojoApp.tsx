@@ -19,6 +19,13 @@ import {
 } from "lucide-react";
 import scenariosData from "@/data/scenarios.json";
 import { analyzeNvcClientTurn } from "@/lib/nvcClientEngine";
+import {
+  createAnonymousSessionId,
+  saveNvcSessionLog,
+  type NvcEndSurvey,
+  type NvcTurnLog,
+} from "@/lib/nvcDataCollector";
+import type { NvcStep, TurnFeedbackLabel } from "@/lib/types";
 import { CorrectionOverlay } from "./CorrectionOverlay";
 import { FeedbackModal } from "./FeedbackModal";
 import { PaymentDemoModal } from "./PaymentDemoModal";
@@ -120,6 +127,13 @@ export function NvcDojoApp() {
   const [showFeedbackModal, setShowFeedbackModal] = useState(false);
   const [utmSource, setUtmSource] = useState<string | null>(null);
   const [utmSummary, setUtmSummary] = useState<string | null>(null);
+  const [isSelfTest, setIsSelfTest] = useState<boolean>(false);
+  const [consentGiven, setConsentGiven] = useState<boolean>(false);
+  const [sessionId, setSessionId] = useState<string>(() => createAnonymousSessionId());
+  const [nvcStep, setNvcStep] = useState<NvcStep>("관찰");
+  const [askedQuestions, setAskedQuestions] = useState<string[]>([]);
+  const [turnLogs, setTurnLogs] = useState<NvcTurnLog[]>([]);
+  const [lastTurnFeedback, setLastTurnFeedback] = useState<TurnFeedbackLabel | null>(null);
   const [rlRecords, setRlRecords] = useState<RlRecord[]>([]);
 
   // Safely parse UTM parameters on client without breaking static export
@@ -129,6 +143,10 @@ export function NvcDojoApp() {
       const src = params.get("utm_source");
       const med = params.get("utm_medium");
       const camp = params.get("utm_campaign");
+      const selfParam = params.get("self");
+      if (selfParam === "1" || src === "self") {
+        setIsSelfTest(true);
+      }
       const parts = [
         src ? `source=${src}` : null,
         med ? `medium=${med}` : null,
@@ -250,7 +268,42 @@ export function NvcDojoApp() {
         }
 
         if (!data) {
-          data = analyzeNvcClientTurn(text, scenario, coachMode);
+          data = analyzeNvcClientTurn(text, scenario, coachMode, {
+            history: nextHistorySnapshot,
+            currentStep: nvcStep,
+            askedQuestions,
+          });
+        }
+
+        const nextStep: NvcStep = data.nvcStep ?? nvcStep;
+        setNvcStep(nextStep);
+        setLastTurnFeedback(null);
+        const qMatch = data.reply.match(/[^.!?]*\?/);
+        if (qMatch) {
+          setAskedQuestions((prev) => [...prev.slice(-10), qMatch[0].trim()]);
+        }
+
+        const turnLog: NvcTurnLog = {
+          turnIndex: turnLogs.length + 1,
+          timestamp: new Date().toISOString(),
+          userText: text,
+          partnerReply: data.reply,
+          nvcStep: nextStep,
+          latencyMs: 0,
+        };
+        const updatedTurns = [...turnLogs, turnLog];
+        setTurnLogs(updatedTurns);
+        if (consentGiven) {
+          saveNvcSessionLog({
+            sessionId,
+            startedAt: updatedTurns[0]?.timestamp ?? new Date().toISOString(),
+            scenarioId: scenario.id,
+            utmSource,
+            isSelfTest,
+            consentGiven,
+            exitPoint: `turn_${updatedTurns.length}`,
+            turns: updatedTurns,
+          });
         }
 
         setPartnerReply(data.reply);
@@ -632,6 +685,34 @@ export function NvcDojoApp() {
         </div>
       </section>
 
+      {/* NVC 단계 표시 + 익명 데이터 수집 동의 */}
+      <div className="mx-auto mb-2 flex w-full max-w-2xl flex-wrap items-center justify-between gap-2 rounded-xl border border-stone-200/80 bg-white/85 px-3 py-2 text-xs text-stone-700 shadow-sm">
+        <div className="flex items-center gap-1.5">
+          <span className="font-semibold text-stone-500">대화 단계:</span>
+          {(["관찰", "느낌", "욕구", "부탁"] as const).map((step) => (
+            <span
+              key={step}
+              className={`rounded-full px-2 py-0.5 font-medium ${
+                nvcStep === step
+                  ? "bg-emerald-600 text-white"
+                  : "bg-stone-100 text-stone-500"
+              }`}
+            >
+              {step}
+            </span>
+          ))}
+        </div>
+        <label className="flex cursor-pointer items-center gap-1.5 text-stone-600">
+          <input
+            type="checkbox"
+            checked={consentGiven}
+            onChange={(e) => setConsentGiven(e.target.checked)}
+            className="h-3.5 w-3.5 rounded border-stone-300 text-emerald-600"
+          />
+          <span>익명으로 대화 개선에 사용 동의</span>
+        </label>
+      </div>
+
       <VideoStage
         scenario={scenario}
         videoState={videoState}
@@ -663,6 +744,73 @@ export function NvcDojoApp() {
           />
         )}
       </VideoStage>
+
+      {/* 턴별 응답 피드백 버튼 */}
+      {turnLogs.length > 0 && (
+        <div className="mx-auto mt-2 flex w-full max-w-2xl items-center justify-end gap-2 px-1">
+          <span className="text-[11px] text-stone-500">방금 응답 평가:</span>
+          <button
+            type="button"
+            onClick={() => {
+              const label: TurnFeedbackLabel = "natural";
+              setLastTurnFeedback(label);
+              const updated = turnLogs.map((t, i) =>
+                i === turnLogs.length - 1 ? { ...t, feedbackLabel: label } : t
+              );
+              setTurnLogs(updated);
+              if (consentGiven) {
+                saveNvcSessionLog({
+                  sessionId,
+                  startedAt: updated[0]?.timestamp ?? new Date().toISOString(),
+                  scenarioId: scenario.id,
+                  utmSource,
+                  isSelfTest,
+                  consentGiven,
+                  exitPoint: `turn_${updated.length}`,
+                  turns: updated,
+                });
+              }
+            }}
+            className={`rounded-full border px-2.5 py-1 text-xs font-medium transition ${
+              lastTurnFeedback === "natural"
+                ? "border-emerald-500 bg-emerald-50 text-emerald-700"
+                : "border-stone-200 bg-white text-stone-600 hover:bg-stone-50"
+            }`}
+          >
+            자연스러워요
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              const label: TurnFeedbackLabel = "off_topic";
+              setLastTurnFeedback(label);
+              const updated = turnLogs.map((t, i) =>
+                i === turnLogs.length - 1 ? { ...t, feedbackLabel: label } : t
+              );
+              setTurnLogs(updated);
+              if (consentGiven) {
+                saveNvcSessionLog({
+                  sessionId,
+                  startedAt: updated[0]?.timestamp ?? new Date().toISOString(),
+                  scenarioId: scenario.id,
+                  utmSource,
+                  isSelfTest,
+                  consentGiven,
+                  exitPoint: `turn_${updated.length}`,
+                  turns: updated,
+                });
+              }
+            }}
+            className={`rounded-full border px-2.5 py-1 text-xs font-medium transition ${
+              lastTurnFeedback === "off_topic"
+                ? "border-rose-500 bg-rose-50 text-rose-700"
+                : "border-stone-200 bg-white text-stone-600 hover:bg-stone-50"
+            }`}
+          >
+            동문서답이에요
+          </button>
+        </div>
+      )}
 
       {showHints && (
         <div className="rounded-2xl border border-violet-400/25 bg-violet-950/35 p-3 backdrop-blur-md">
@@ -851,6 +999,21 @@ export function NvcDojoApp() {
 
       <SessionReportModal
         isOpen={showReportModal}
+        onSaveEndSurvey={(survey: NvcEndSurvey) => {
+          if (consentGiven) {
+            saveNvcSessionLog({
+              sessionId,
+              startedAt: turnLogs[0]?.timestamp ?? new Date().toISOString(),
+              scenarioId: scenario.id,
+              utmSource,
+              isSelfTest,
+              consentGiven,
+              exitPoint: "completed_report",
+              turns: turnLogs,
+              endSurvey: survey,
+            });
+          }
+        }}
         onClose={() => setShowReportModal(false)}
         onReset={() => resetSessionForScenario(scenario)}
         onDownloadRl={handleDownloadRlJsonl}
