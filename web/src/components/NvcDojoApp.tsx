@@ -161,8 +161,9 @@ export function NvcDojoApp() {
     }
   }, []);
 
-  const [ttsMuted, setTtsMuted] = useState(false);
+  const [ttsMuted, setTtsMuted] = useState(true); // 음성 기본 꺼짐
   const [isSpeaking, setIsSpeaking] = useState(false);
+  useEffect(()=>{ if(showReportModal && typeof window!=="undefined" && "speechSynthesis" in window){ window.speechSynthesis.cancel(); setIsSpeaking(false);} },[showReportModal]);
   const [isListening, setIsListening] = useState(false);
   const [handsFreeLive, setHandsFreeLive] = useState(false);
   const [interimTranscript, setInterimTranscript] = useState("");
@@ -750,7 +751,9 @@ export function NvcDojoApp() {
         }}
         riskDanger={riskDanger}
       >
-        {showOverlay && (
+      </VideoStage>
+      {showOverlay && (
+        <div className="relative mx-auto mt-3 w-full max-w-2xl">
           <CorrectionOverlay
             lastUserMessage={lastUserMessage}
             feedback={feedback}
@@ -761,8 +764,8 @@ export function NvcDojoApp() {
               void sendMessage(fix, true);
             }}
           />
-        )}
-      </VideoStage>
+        </div>
+      )}
 
       {/* 턴별 응답 피드백 버튼 */}
       {turnLogs.length > 0 && (

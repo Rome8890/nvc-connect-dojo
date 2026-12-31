@@ -98,6 +98,37 @@ export function analyzeNvcClientTurn(
     };
   }
 
+
+  // 사실 기억 + 질문에 먼저 답하기 (동문서답 방지)
+  const allUserText = [...history.filter((h)=>h.role==="user").map((h)=>h.text), msg].join(" ");
+  const dayMatch = allUserText.match(/(월요일|화요일|수요일|목요일|금요일|토요일|일요일)/);
+  const foodMatch = allUserText.match(/(딸기 ?케이크|민트초코|케이크|커피|파스타|초밥)/);
+  const likeMatch = allUserText.match(/([가-힣A-Za-z0-9 ]{2,12})를 좋아/);
+  const remembered = [dayMatch?.[1], foodMatch?.[1], likeMatch?.[1]?.trim()].filter(Boolean) as string[];
+  const isDirectQuestion = /(갈래요|갈까요|어때요|좋아요\?|괜찮아요\?|볼래요)/.test(msg);
+  if (isDirectQuestion && remembered.length>0) {
+    return {
+      reply: `좋아요. ${remembered.join(", ")} 기억하고 있어요. 그 약속으로 만나면 저도 기대돼요.`,
+      videoState: 5, isJackal:false, badPhrase:"",
+      humorAlert:"🦒 질문에 먼저 답하고, 기억한 사실을 이어갔어요.",
+      nvcFix: msg, detectedNeed:"연결 · 기대",
+      myRiskDelta:-6, connectionDelta:12,
+      rogersScores:{genuineness:88,respect:90,empathy:89},
+      mode:"fallback-demo", nvcStep:"부탁", summaryMemory:[...summaryMemory, `기억: ${remembered.join(", ")}`],
+    };
+  }
+  if (remembered.length>0 && /(좋아해요|싫어하고|보고 싶어요)/.test(msg)) {
+    return {
+      reply: `알려줘서 고마워요. ${remembered.join(", ")} 기억해둘게요. 다음에 만날 때 그걸로 맞춰보면 좋겠어요.`,
+      videoState:5, isJackal:false, badPhrase:"",
+      humorAlert:"🌿 취향과 약속을 기억했어요.",
+      nvcFix:msg, detectedNeed:"이해 · 연결",
+      myRiskDelta:-4, connectionDelta:10,
+      rogersScores:{genuineness:86,respect:89,empathy:90},
+      mode:"fallback-demo", nvcStep:currentStep, summaryMemory:[...summaryMemory, `기억: ${remembered.join(", ")}`],
+    };
+  }
+
   // 1) 모호한 입력 감지 -> 추측 금지, 짧은 확인 질문 1개
   const ambiguousPatterns = [
     "그냥 그래",

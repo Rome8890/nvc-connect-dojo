@@ -75,7 +75,7 @@ export function CorrectionOverlay({
   }
 
   return (
-    <div className="overlay-pop pointer-events-none absolute inset-x-3 bottom-3 z-30 flex justify-center">
+    <div className="overlay-pop relative z-10 flex justify-center">
       <div className="pointer-events-auto relative w-full max-w-xl rounded-2xl border border-white/15 bg-[#121022]/92 p-3.5 shadow-[0_18px_50px_rgba(0,0,0,0.65)] backdrop-blur-xl">
         <div className="absolute -top-4 left-1/2 -translate-x-1/2">
           {hasJackal ? (
@@ -163,6 +163,9 @@ export function CorrectionOverlay({
 
             <p className="text-sm leading-relaxed text-emerald-50">
               “{feedback.nvcFix}”
+            </p>
+            <p className="mt-2 text-[11px] leading-relaxed text-zinc-300">
+              점수 근거: 관찰 {feedback.rogersScores.genuineness} · 존중 {feedback.rogersScores.respect} · 공감 {feedback.rogersScores.empathy} — 내 문장 “{lastUserMessage}”를 기준으로, 비난 표현이 {hasJackal ? "있어" : "없어"} 이렇게 매겼어요.
             </p>
           </div>
         </div>
