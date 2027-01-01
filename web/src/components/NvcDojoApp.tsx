@@ -119,6 +119,8 @@ export function NvcDojoApp() {
   const [lastUserMessage, setLastUserMessage] = useState<string>("");
   const [feedback, setFeedback] = useState<NvcChatResponse | null>(null);
   const [showOverlay, setShowOverlay] = useState<boolean>(false);
+  // 기본값 false: 먼저 자연스럽게 일상 대화를 나눈 뒤, 대화가 끝나거나 '대화 분석' 버튼을 누르면 한 번에 NVC 피드백 확인
+  const [liveCoachDuringChat, setLiveCoachDuringChat] = useState<boolean>(false);
   const [systemNotice, setSystemNotice] = useState<string | null>(null);
 
   const [showHints, setShowHints] = useState(false);
@@ -313,7 +315,7 @@ export function NvcDojoApp() {
         setPartnerReply(data.reply);
         setVideoState(data.videoState);
         setFeedback(data);
-        setShowOverlay(true);
+        setShowOverlay(liveCoachDuringChat);
         setSystemNotice(data.notice ?? null);
 
         const nextRisk = Math.max(0, Math.min(100, myRisk + data.myRiskDelta));
@@ -359,7 +361,7 @@ export function NvcDojoApp() {
         setIsLoading(false);
       }
     },
-    [coachMode, history, isLoading, partnerReply, scenario, speakKorean]
+    [coachMode, history, isLoading, liveCoachDuringChat, partnerReply, scenario, speakKorean]
   );
 
   const startListening = useCallback(() => {
@@ -698,35 +700,46 @@ export function NvcDojoApp() {
         </div>
       </section>
 
-      {/* NVC 단계 표시 + Turn x/y + 익명 데이터 수집 동의 */}
-      <div className="mx-auto mb-2 flex w-full max-w-2xl flex-wrap items-center justify-between gap-2 rounded-xl border border-stone-200/80 bg-white/85 px-3 py-2 text-xs text-stone-700 shadow-sm">
-        <div className="flex items-center gap-1.5">
-          <span className="rounded-md bg-violet-100 px-2 py-0.5 font-semibold text-violet-700">
-            Turn {turnLogs.length}/{scenario.maxTurns}
+      {/* 일상 대화 먼저 → 대화 후 한 번에 NVC 분석 상태 바 */}
+      <div className="mx-auto mb-2 flex w-full max-w-2xl flex-wrap items-center justify-between gap-2 rounded-xl border border-white/10 bg-white/[0.05] px-3.5 py-2 text-xs text-zinc-200 shadow-sm backdrop-blur-md">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="rounded-md bg-violet-500/25 px-2 py-0.5 font-semibold text-violet-200">
+            일상 대화 {turnLogs.length}/{scenario.maxTurns}턴
           </span>
-          <span className="font-semibold text-stone-500">단계:</span>
-          {(["관찰", "느낌", "욕구", "부탁"] as const).map((step) => (
-            <span
-              key={step}
-              className={`rounded-full px-2 py-0.5 font-medium ${
-                nvcStep === step
-                  ? "bg-emerald-600 text-white"
-                  : "bg-stone-100 text-stone-500"
-              }`}
-            >
-              {step}
-            </span>
-          ))}
+          <span className="text-[11px] text-zinc-400">
+            {liveCoachDuringChat
+              ? "실시간 코칭 ON (매 턴 분석)"
+              : "먼저 편하게 대화하고 끝나면 한 번에 NVC 분석"}
+          </span>
         </div>
-        <label className="flex cursor-pointer items-center gap-1.5 text-stone-600">
-          <input
-            type="checkbox"
-            checked={consentGiven}
-            onChange={(e) => setConsentGiven(e.target.checked)}
-            className="h-3.5 w-3.5 rounded border-stone-300 text-emerald-600"
-          />
-          <span>익명으로 대화 개선에 사용 동의</span>
-        </label>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              setLiveCoachDuringChat((prev) => {
+                const next = !prev;
+                if (!next) setShowOverlay(false);
+                return next;
+              });
+            }}
+            className={`rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition ${
+              liveCoachDuringChat
+                ? "border-emerald-400/50 bg-emerald-500/20 text-emerald-200"
+                : "border-white/15 bg-white/5 text-zinc-300 hover:bg-white/10"
+            }`}
+          >
+            대화 중 실시간 코칭: {liveCoachDuringChat ? "ON" : "OFF"}
+          </button>
+
+          <button
+            type="button"
+            disabled={rlRecords.length === 0}
+            onClick={() => setShowReportModal(true)}
+            className="rounded-lg bg-violet-600 px-3 py-1 text-[11px] font-bold text-white transition hover:bg-violet-500 disabled:opacity-40"
+          >
+            📊 지금까지 대화 분석 ({rlRecords.length}턴)
+          </button>
+        </div>
       </div>
 
       <VideoStage

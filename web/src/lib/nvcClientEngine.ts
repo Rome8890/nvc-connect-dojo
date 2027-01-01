@@ -161,6 +161,114 @@ export function analyzeNvcClientTurn(
     };
   }
 
+  // 0-1) 의문/되묻기 ("뭔말이야?", "무슨 뜻이야?", "뭐야", "뭐래") -> 앵무새 반복 금지, 자연스럽게 풀어주기
+  const confusionPatterns = ["뭔말", "뭔 말", "무슨 말", "무슨 뜻", "뭐야", "뭐래", "갑자기 왜", "어쩌라고"];
+  if (confusionPatterns.some((p) => msg.includes(p))) {
+    const q = pickUniqueQuestion(
+      [
+        "아ㅋㅋ 말이 좀 뜬금없었나? 그냥 방금 나눈 얘기 이어서 한 거였어요! 오늘 하루 어땠어요?",
+        "엇, 내 말이 좀 헷갈렸나 봐요ㅋㅋ 미안! 요즘 제일 관심 가는 거 있어요?",
+      ],
+      askedQuestions
+    );
+    return {
+      reply: q,
+      videoState: 1,
+      isJackal: false,
+      badPhrase: "",
+      humorAlert: "💬 헷갈린 맥락을 가볍게 되물었어요.",
+      nvcFix: "방금 얘기하신 게 정확히 어떤 뜻인지 조금만 더 편하게 말해줄래요?",
+      detectedNeed: "명료함 · 이해",
+      myRiskDelta: 0,
+      connectionDelta: 4,
+      rogersScores: { genuineness: 78, respect: 78, empathy: 74 },
+      mode: "fallback-demo",
+      nvcStep: currentStep,
+      summaryMemory,
+    };
+  }
+
+  // 0-2) 일상 토픽: 식사/카페/배고픔
+  const foodDailyPatterns = ["밥", "배고", "점심", "저녁", "커피", "술", "카페", "먹었", "먹을", "맛집", "배불"];
+  if (foodDailyPatterns.some((p) => msg.includes(p))) {
+    const q = pickUniqueQuestion(
+      [
+        "나도 슬슬 배고픈데! 혹시 지금 땡기는 메뉴 있어요?",
+        "오, 그 얘기 들으니까 갑자기 맛있는 거 먹고 싶다ㅋㅋ 평소엔 어떤 음식 좋아해요?",
+      ],
+      askedQuestions
+    );
+    return {
+      reply: q,
+      videoState: 2,
+      isJackal: false,
+      badPhrase: "",
+      humorAlert: "☕ 자연스러운 일상 티키타카로 분위기를 풀었어요!",
+      nvcFix: msg,
+      detectedNeed: "즐거움 · 편안함",
+      myRiskDelta: -2,
+      connectionDelta: 8,
+      rogersScores: { genuineness: 82, respect: 85, empathy: 82 },
+      mode: "fallback-demo",
+      nvcStep: currentStep,
+      summaryMemory,
+    };
+  }
+
+  // 0-3) 일상 토픽: 퇴근/집/주말/심심/일정
+  const routinePatterns = ["심심", "퇴근", "출근", "집에", "집이", "주말", "오늘 뭐", "내일 뭐", "쉬고", "일하고", "바빠"];
+  if (routinePatterns.some((p) => msg.includes(p))) {
+    const q = pickUniqueQuestion(
+      [
+        "나는 잠깐 숨 돌리면서 쉬고 있었어요~ 님은 오늘 스케줄 다 끝났어요?",
+        "요즘 진짜 정신없죠? 그래도 시간 나면 주말엔 뭐 하면서 쉬는 편이에요?",
+      ],
+      askedQuestions
+    );
+    return {
+      reply: q,
+      videoState: 2,
+      isJackal: false,
+      badPhrase: "",
+      humorAlert: "🌿 일상 리듬을 나누며 편안하게 대화를 이어갔어요.",
+      nvcFix: msg,
+      detectedNeed: "휴식 · 연결",
+      myRiskDelta: -2,
+      connectionDelta: 8,
+      rogersScores: { genuineness: 82, respect: 84, empathy: 82 },
+      mode: "fallback-demo",
+      nvcStep: currentStep,
+      summaryMemory,
+    };
+  }
+
+  // 0-4) 짧은 맞장구/동의 ("응", "좋아", "그래", "ㅋㅋ", "ㅇㅋ", "맞아")
+  const shortAgreePatterns = ["응", "어어", "좋아", "그래", "오케이", "ㅇㅋ", "맞아", "ㅋㅋ", "ㅎㅎ", "네네", "알겠"];
+  if (msg.length <= 10 && shortAgreePatterns.some((p) => msg.includes(p))) {
+    const q = pickUniqueQuestion(
+      [
+        "ㅋㅋ 좋네요! 그럼 우리 다음엔 좀 더 여유 있게 만나서 맛있는 거 먹어요.",
+        "오 다행이다~ 얘기 잘 통하는 느낌이라 기분 좋네요. 혹시 요즘 보고 싶은 영화 있어요?",
+      ],
+      askedQuestions
+    );
+    return {
+      reply: q,
+      videoState: 2,
+      isJackal: false,
+      badPhrase: "",
+      humorAlert: "👍 가볍고 편안하게 호응했어요.",
+      nvcFix: msg,
+      detectedNeed: "편안함 · 즐거움",
+      myRiskDelta: -2,
+      connectionDelta: 7,
+      rogersScores: { genuineness: 80, respect: 84, empathy: 80 },
+      mode: "fallback-demo",
+      nvcStep: currentStep,
+      summaryMemory,
+    };
+  }
+
   // 1) 모호한 입력 감지 -> 추측 금지, 짧은 확인 질문 1개
   const ambiguousPatterns = [
     "그냥 그래",
@@ -508,18 +616,18 @@ export function analyzeNvcClientTurn(
     };
   }
 
-  // 7) 일반 맥락 연결 응답 (상담가 말투 금지, 실제 사람처럼 자연스럽게 받아치기)
+  // 7) 일반 일상 대화 응답 (절대 앵무새 반복 금지, 상담가 말투 금지)
   const nextStep = nextNvcStep(currentStep);
-  const q = pickUniqueQuestion(
-    [
-      "우리 이번엔 어떻게 하는 게 제일 편할까요?",
-      "요즘 관심 있는 거나 같이 해보고 싶은 거 있어요?",
-    ],
-    askedQuestions
-  );
+  const casualReplies = [
+    "오, 그런 생각 했구나! 나도 비슷하게 느낄 때 많아요. 그럼 우리 다음엔 어떻게 만나면 제일 편할까요?",
+    "아 진짜요?ㅋㅋ 뭔가 재밌네요. 혹시 요즘 주말엔 보통 뭐 하면서 보내요?",
+    "그렇구나~ 편하게 얘기해 줘서 고마워요. 오늘 남은 시간엔 뭐 하실 거예요?",
+    "오, 의외인데? 그런 면도 있구나! 다음에 만나면 그 얘기 더 자세히 듣고 싶어요.",
+  ];
+  const chosenReply = casualReplies[history.length % casualReplies.length];
 
   return {
-    reply: `아 진짜요? ${snippet} 얘기 들으니까 나도 비슷한 생각 들었어요! ${q}`,
+    reply: chosenReply,
     videoState: 2,
     badPhrase: "",
     humorAlert:

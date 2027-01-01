@@ -62,7 +62,7 @@ export function SessionReportModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-md">
-      <div className="relative w-full max-w-lg rounded-3xl border border-white/15 bg-[#12111d] p-6 shadow-2xl">
+      <div className="relative max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-3xl border border-white/15 bg-[#12111d] p-6 shadow-2xl">
         <button
           type="button"
           onClick={onClose}
@@ -74,9 +74,9 @@ export function SessionReportModal({
 
         <div className="space-y-1">
           <p className="text-xs font-semibold uppercase tracking-wider text-violet-300">
-            Session Exit Report · {scenario.costLabel}
+            Post-Chat NVC Analysis · {scenario.costLabel}
           </p>
-          <h2 className="text-xl font-bold text-white">깔끔하게 빠지기 · 종료 리포트</h2>
+          <h2 className="text-xl font-bold text-white">일상 대화 완료 · NVC 소통 분석 리포트</h2>
           <p className={`text-sm font-semibold ${overallGrade.color}`}>{overallGrade.label}</p>
         </div>
 
@@ -128,13 +128,48 @@ export function SessionReportModal({
         </div>
 
         {rlRecords.length > 0 && (
-          <div className="mt-4 max-h-32 overflow-y-auto rounded-2xl border border-emerald-400/20 bg-emerald-950/30 p-3.5">
-            <p className="text-[11px] font-semibold text-emerald-300 mb-1">
-              마지막 추천 기린 문장 ({rlRecords[rlRecords.length - 1].detectedNeed})
+          <div className="mt-4 space-y-2">
+            <p className="text-xs font-bold text-zinc-200">
+              📋 방금 나눈 일상 대화 턴별 NVC 분석 ({rlRecords.length}턴)
             </p>
-            <p className="text-xs leading-relaxed text-emerald-50">
-              “{rlRecords[rlRecords.length - 1].chosen}”
-            </p>
+            <div className="max-h-56 space-y-2 overflow-y-auto pr-1">
+              {rlRecords.map((rec, idx) => {
+                const isJackal = rec.badPhrase.trim().length > 0;
+                return (
+                  <div
+                    key={`${rec.timestamp}-${idx}`}
+                    className={`rounded-2xl border p-3 text-xs ${
+                      isJackal
+                        ? "border-rose-400/30 bg-rose-950/25"
+                        : "border-emerald-400/25 bg-emerald-950/25"
+                    }`}
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-1.5">
+                      <span
+                        className={`rounded-md px-2 py-0.5 text-[10px] font-bold ${
+                          isJackal
+                            ? "bg-rose-500/25 text-rose-200"
+                            : "bg-emerald-500/25 text-emerald-200"
+                        }`}
+                      >
+                        Turn {idx + 1} · {isJackal ? "❌ 자칼 표현 감지" : "🦒 자연스러운 소통"}
+                      </span>
+                      <span className="text-[10px] text-violet-300">
+                        핵심 욕구: {rec.detectedNeed}
+                      </span>
+                    </div>
+                    <p className="mt-1.5 text-zinc-200">
+                      <span className="font-semibold text-zinc-400">내 말: </span>“{rec.rejected}”
+                    </p>
+                    {rec.chosen && rec.chosen !== rec.rejected && (
+                      <p className="mt-1 text-emerald-200">
+                        <span className="font-semibold text-emerald-300">🦒 기린 제안: </span>“{rec.chosen}”
+                      </p>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
           </div>
         )}
 
