@@ -77,7 +77,7 @@ export function analyzeNvcClientTurn(
 
   if (state?.isRetry) {
     return {
-      reply: `'${snippet}'라고 부드럽게 다시 말씀해 주셔서 고마워요. 방금처럼 솔직하고 차분하게 전해주시니 저도 마음이 한결 놓이네요. 이 톤으로 계속 맞춰가면 좋겠어요.`,
+      reply: `오, 그렇게 말해 주니까 훨씬 듣기 편하네요! 아깐 나도 살짝 긴장했는데 이제 좀 풀렸다.`,
       videoState: 5,
       isJackal: false,
       badPhrase: "",
@@ -92,6 +92,38 @@ export function analyzeNvcClientTurn(
       myRiskDelta: -12,
       connectionDelta: 14,
       rogersScores: { genuineness: 90, respect: 92, empathy: 91 },
+      mode: "fallback-demo",
+      nvcStep: currentStep,
+      summaryMemory,
+    };
+  }
+
+  // 0) 가벼운 인사/호응은 심리상담처럼 해석하지 않고 실제 사람처럼 자연스럽게 받아치기
+  const greetingPatterns = ["안녕", "하이", "ㅎㅇ", "반가", "좋은 아침", "잘 잤", "뭐해", "뭐 해", "잘 지내"];
+  if (msg.length <= 14 && greetingPatterns.some((p) => msg.includes(p))) {
+    const q = pickUniqueQuestion(
+      [
+        "오늘 하루 어땠어요? 아까 우리 하던 얘기 마저 할까!",
+        "요즘 어떻게 지내요? 반가워요!",
+      ],
+      askedQuestions
+    );
+    return {
+      reply: `어, 반가워요! ${q}`,
+      videoState: 2,
+      isJackal: false,
+      badPhrase: "",
+      humorAlert:
+        coachMode === "spicy"
+          ? "👋 가벼운 인사로 자연스럽게 스타트!"
+          : coachMode === "bestie"
+            ? "😊 오, 자연스럽게 분위기 풀고 들어가네!"
+            : "🌿 편안한 일상 인사로 대화를 시작했어요.",
+      nvcFix: scenario.zeroCostHints[0],
+      detectedNeed: "연결 · 편안함",
+      myRiskDelta: 0,
+      connectionDelta: 5,
+      rogersScores: { genuineness: 80, respect: 84, empathy: 78 },
       mode: "fallback-demo",
       nvcStep: currentStep,
       summaryMemory,
@@ -148,13 +180,13 @@ export function analyzeNvcClientTurn(
   if (isAmbiguous) {
     const q = pickUniqueQuestion(
       [
-        "방금 이야기에서 가장 마음에 걸리거나 아쉬웠던 지점이 하나 있다면 어떤 걸까요?",
-        "지금 기분을 한 단어로만 표현해 본다면 어떤 느낌에 가장 가까울까요?",
+        "혹시 아까 얘기 중에 뭔가 걸리는 거 있었어요?",
+        "솔직히 지금 어떤 기분이에요? 편하게 말해봐요.",
       ],
       askedQuestions
     );
     return {
-      reply: `'${snippet}'라고 하신 걸 보니 마음이 선뜻 정리되지 않으신 것 같아요. 제가 혼자 짐작해서 넘기기보다 정확히 듣고 싶어요. ${q}`,
+      reply: `응? 갑자기 왜 그러지, 뭔가 애매한 느낌인데. ${q}`,
       videoState: 1,
       badPhrase: "",
       humorAlert:
@@ -194,13 +226,13 @@ export function analyzeNvcClientTurn(
   if (matchedOffTopic) {
     const q = pickUniqueQuestion(
       [
-        `다시 우리 이야기로 돌아와서, 방금 상황에서는 어떤 마음이 가장 먼저 드셨나요?`,
-        `잠깐 다른 얘기가 나왔는데, 아까 나누던 이야기에서 꼭 짚고 싶은 부분이 있으실까요?`,
+        "잠깐만, 그 얘기도 재밌는데 아까 우리 얘기하던 거 마저 듣고 싶어요!",
+        "아 맞다, 그건 그렇고 아까 얘기했던 약속은 어떻게 할래요?",
       ],
       askedQuestions
     );
     return {
-      reply: `갑자기 ${matchedOffTopic} 이야기가 나와서 잠깐 흐름이 바뀌었네요. 그 얘기도 흥미롭지만 지금은 우리가 나누던 대화에 먼저 집중하고 싶어요. ${q}`,
+      reply: `ㅋㅋ 갑자기 ${matchedOffTopic} 얘기는 왜 나와요! ${q}`,
       videoState: 2,
       badPhrase: "",
       humorAlert:
@@ -239,13 +271,13 @@ export function analyzeNvcClientTurn(
   if (isRequest) {
     const q = pickUniqueQuestion(
       [
-        "예를 들어 바쁠 때 짧게 한 줄만 먼저 남기는 정도면 마음이 한결 놓이실까요?",
-        "제가 바로 실천할 수 있게 가장 편한 기준 한 가지만 정해볼까요?",
+        "바쁠 땐 짧게 '나중에 연락할게' 한 줄만 남겨도 괜찮을까요?",
+        "그럼 우리 딱 그렇게 정할까요?",
       ],
       askedQuestions
     );
     return {
-      reply: `'${snippet}'라고 구체적으로 요청해 주셨네요. 그렇게 말씀해 주시니까 저도 어떻게 맞춰가야 할지 훨씬 분명해졌어요. 서로 편한 약속을 만드는 부탁 단계로 맞춰보고 싶어요. ${q}`,
+      reply: `아, 그렇게 콕 집어서 말해 주니까 훨씬 편하네요! 나도 그게 더 좋을 것 같아요. ${q}`,
       videoState: 5,
       badPhrase: "",
       humorAlert:
@@ -282,13 +314,13 @@ export function analyzeNvcClientTurn(
     const nextStep: NvcStep = currentStep === "관찰" ? "욕구" : nextNvcStep(currentStep);
     const q = pickUniqueQuestion(
       [
-        "제가 어떻게 표현하면 서로를 중요하게 여긴다는 마음이 가장 잘 전달될까요?",
-        "다음에 비슷한 상황이 오면 어떤 방식으로 먼저 소통하면 좋을까요?",
+        "다음부턴 내가 어떻게 해주면 마음이 좀 풀릴 것 같아요?",
+        "내가 어떻게 연락하면 덜 헷갈릴까요?",
       ],
       askedQuestions
     );
     return {
-      reply: `바빴다는 말만 들으니 내가 뒷전으로 밀린 것 같아 속상하셨군요. 변명처럼 들렸다면 정말 미안해요, 저도 우리 관계를 가볍게 여긴 건 아니었어요. 이야기를 들어보니 서로를 중요하게 여기고 존중받는 욕구가 꼭 필요하셨던 것 같아요. ${q}`,
+      reply: `아... 내가 바쁘다고만 해서 뒷전 된 기분 들었구나. 그런 뜻은 진짜 아니었는데 신경 못 쓴 건 미안해요. ${q}`,
       videoState: 5,
       badPhrase: "",
       humorAlert:
@@ -326,15 +358,17 @@ export function analyzeNvcClientTurn(
   const matchedFeeling = feelingPatterns.find((p) => msg.includes(p));
   if (matchedFeeling) {
     const nextStep: NvcStep = currentStep === "관찰" ? "느낌" : nextNvcStep(currentStep);
+    const isPositiveFeeling = ["고마", "기대", "편하", "안심", "기분 좋"].includes(matchedFeeling);
     const q = pickUniqueQuestion(
-      [
-        `방금 느끼신 '${matchedFeeling}'한 마음에서 가장 크게 걸렸던 부분은 무엇이었나요?`,
-        "그 순간에 저한테 가장 바랐던 건 어떤 거였어요?",
-      ],
+      isPositiveFeeling
+        ? ["우리 다음엔 어디서 볼까? 보고 싶은 거 있어요?", "오늘 얘기하니까 시간 진짜 빨리 가죠?"]
+        : ["어느 부분이 제일 걸렸어요? 나한테 솔직히 다 말해줘요.", "그때 내가 어떻게 했으면 좋았을까요?"],
       askedQuestions
     );
     return {
-      reply: `'${snippet}'라고 솔직하게 말씀해 주셔서 고마워요. 그런 상황이 겹치면 충분히 ${matchedFeeling}한 마음이 들 수 있다고 생각해요. 지금 단계에서는 그 느낌을 있는 그대로 들어드리는 게 먼저인 것 같아요. ${q}`,
+      reply: isPositiveFeeling
+        ? `어 진짜요? 다행이다~ 나도 오늘 얘기하면서 되게 편하고 좋았어요! ${q}`
+        : `에고, 나 때문에 ${matchedFeeling}했구나. 눈치 안 보고 솔직히 말해줘서 고마워요. ${q}`,
       videoState: 5,
       badPhrase: "",
       humorAlert:
@@ -395,11 +429,11 @@ export function analyzeNvcClientTurn(
 
   if (matchedInterrogation) {
     const q = pickUniqueQuestion(
-      ["혹시 연락이 늦어져서 많이 기다리시느라 답답하셨던 걸까요?"],
+      ["혹시 답장 늦어져서 기다리다 좀 답답했어요?"],
       askedQuestions
     );
     return {
-      reply: `'${snippet}'라고 물으시니 제가 추궁받는 느낌이 들어서 조금 긴장되네요. 저도 일부러 피한 건 아니었어요. 서로 오해가 쌓이지 않게 관찰한 사실부터 차분히 맞춰보고 싶어요. ${q}`,
+      reply: `헐, 그렇게 말하니까 나 좀 취조받는 기분인데... 진짜 바빠서 못 본 거라 살짝 억울해요. ${q}`,
       videoState: 3,
       isJackal: true,
       badPhrase: snippet,
@@ -422,11 +456,11 @@ export function analyzeNvcClientTurn(
 
   if (matchedOverinvest) {
     const q = pickUniqueQuestion(
-      ["저도 좋지만, 본인이 편한 시간이나 장소 기준도 편하게 알려주실 수 있나요?"],
+      ["본인이 편한 시간이나 먹고 싶은 것도 편하게 얘기해 줘요!"],
       askedQuestions
     );
     return {
-      reply: `'${snippet}'라고 다 맞춰주시니 고맙긴 한데 오히려 제가 좀 미안해지네요. 저도 혼자 편하자고 그러는 건 아니에요. 서로의 여유를 지키는 균형이 중요하다고 생각해요. ${q}`,
+      reply: `엥, 진짜 다 나한테 맞추면 오히려 내가 부담스럽지! 나만 편하자고 그러는 거 아니에요. ${q}`,
       videoState: 4,
       isJackal: true,
       badPhrase: snippet,
@@ -449,11 +483,11 @@ export function analyzeNvcClientTurn(
 
   if (matchedPassive) {
     const q = pickUniqueQuestion(
-      ["괜찮은 척 넘기기보다 지금 가장 아쉬운 점 한 가지만 솔직히 들려주실래요?"],
+      ["괜찮은 척하지 말고 기분 상한 거 있으면 그냥 솔직히 말해줘요."],
       askedQuestions
     );
     return {
-      reply: `'${snippet}'라고 하시니 마음이 많이 닫히신 것 같아 조심스럽네요. 저도 어떻게 풀어야 할지 잘 모르겠어서 멈칫하게 돼요. 방어하기보다 솔직한 느낌을 나누면 좋겠어요. ${q}`,
+      reply: `어... 말투가 갑자기 왜 그렇게 차가워졌어요? 나도 어떻게 해야 할지 살짝 당황스럽네. ${q}`,
       videoState: 4,
       isJackal: true,
       badPhrase: snippet,
@@ -474,19 +508,18 @@ export function analyzeNvcClientTurn(
     };
   }
 
-  // 7) 일반 맥락 연결 응답 (절대 동문서답 고정 문구 금지, 최근 6턴 기반 + 4단계 순서 준수)
+  // 7) 일반 맥락 연결 응답 (상담가 말투 금지, 실제 사람처럼 자연스럽게 받아치기)
   const nextStep = nextNvcStep(currentStep);
-  const lastTurnContext = recent6.length > 0 ? recent6[recent6.length - 1].text.slice(0, 20) : "";
   const q = pickUniqueQuestion(
     [
-      `방금 말씀하신 '${snippet}'에서 지금 가장 크게 느껴지는 감정이나 바람은 무엇인가요?`,
-      `이 상황에서 우리가 서로 편해지려면 어떤 점부터 맞추면 좋을까요?`,
+      "우리 이번엔 어떻게 하는 게 제일 편할까요?",
+      "요즘 관심 있는 거나 같이 해보고 싶은 거 있어요?",
     ],
     askedQuestions
   );
 
   return {
-    reply: `'${snippet}'라고 말씀하신 부분을 잘 들었어요${lastTurnContext ? ` (방금 나눈 흐름과도 이어지네요)` : ""}. 저도 그 지점을 가볍게 넘기지 않고 제대로 맞추고 싶어요. 지금은 ${nextStep} 단계에서 마음을 조금 더 선명하게 짚어보고 싶어요. ${q}`,
+    reply: `아 진짜요? ${snippet} 얘기 들으니까 나도 비슷한 생각 들었어요! ${q}`,
     videoState: 2,
     badPhrase: "",
     humorAlert:
